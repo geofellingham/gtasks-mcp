@@ -13,6 +13,7 @@ import {
 import fs from "fs";
 import { google, tasks_v1 } from "googleapis";
 import path from "path";
+import { fileURLToPath } from "url";
 import { TaskActions, TaskResources } from "./Tasks.js";
 
 const tasks = google.tasks("v1");
@@ -93,10 +94,14 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
       },
       {
         name: "list",
-        description: "List all tasks in Google Tasks",
+        description: "List tasks in Google Tasks. Optionally filter by a specific task list.",
         inputSchema: {
           type: "object",
           properties: {
+            taskListId: {
+              type: "string",
+              description: "Task list ID to filter by (from list-tasklists). Omit to list tasks across all lists.",
+            },
             cursor: {
               type: "string",
               description: "Cursor for pagination",
@@ -260,14 +265,14 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
 });
 
 const credentialsPath = path.join(
-  path.dirname(new URL(import.meta.url).pathname),
+  path.dirname(fileURLToPath(import.meta.url)),
   "../.gtasks-server-credentials.json",
 );
 
 async function authenticateAndSaveCredentials() {
   console.log("Launching auth flow…");
   const p = path.join(
-    path.dirname(new URL(import.meta.url).pathname),
+    path.dirname(fileURLToPath(import.meta.url)),
     "../gcp-oauth.keys.json",
   );
 
@@ -288,8 +293,15 @@ async function loadCredentialsAndRunServer() {
     process.exit(1);
   }
 
+  const keysPath = path.join(
+    path.dirname(fileURLToPath(import.meta.url)),
+    "../gcp-oauth.keys.json",
+  );
+  const keys = JSON.parse(fs.readFileSync(keysPath, "utf-8"));
+  const { client_id, client_secret, redirect_uris } = keys.installed || keys.web;
+
   const credentials = JSON.parse(fs.readFileSync(credentialsPath, "utf-8"));
-  const auth = new google.auth.OAuth2();
+  const auth = new google.auth.OAuth2(client_id, client_secret, redirect_uris[0]);
   auth.setCredentials(credentials);
   google.options({ auth });
 

@@ -104,7 +104,15 @@ export class TaskResources {
 
 export class TaskActions {
   private static formatTask(task: tasks_v1.Schema$Task) {
-    return `${task.title}\n (Due: ${task.due || "Not set"}) - Notes: ${task.notes} - ID: ${task.id} - Status: ${task.status} - URI: ${task.selfLink} - Hidden: ${task.hidden} - Parent: ${task.parent} - Deleted?: ${task.deleted} - Completed Date: ${task.completed} - Position: ${task.position} - Updated Date: ${task.updated} - ETag: ${task.etag} - Links: ${task.links} - Kind: ${task.kind}}`;
+    const parts = [`- ${task.title}`];
+    if (task.due) parts.push(`  Due: ${task.due.substring(0, 10)}`);
+    if (task.notes) parts.push(`  Notes: ${task.notes}`);
+    if (task.status === "completed") parts.push(`  Completed: ${task.completed ? task.completed.substring(0, 10) : "yes"}`);
+    if (task.parent) parts.push(`  Subtask of: ${task.parent}`);
+    if (task.position) parts.push(`  Position: ${task.position}`);
+    if (task.updated) parts.push(`  Updated: ${task.updated.substring(0, 10)}`);
+    parts.push(`  ID: ${task.id}`);
+    return parts.join("\n");
   }
 
   private static formatTaskList(taskList: tasks_v1.Schema$Task[]) {
@@ -112,6 +120,18 @@ export class TaskActions {
   }
 
   private static async _list(request: CallToolRequest, tasks: tasks_v1.Tasks) {
+    const taskListId = request.params.arguments?.taskListId as string | undefined;
+
+    // If a specific task list is requested, fetch only from that list
+    if (taskListId) {
+      const tasksResponse = await tasks.tasks.list({
+        tasklist: taskListId,
+        maxResults: MAX_TASK_RESULTS,
+      });
+      return tasksResponse.data.items || [];
+    }
+
+    // Otherwise fetch across all task lists
     const taskListsResponse = await tasks.tasklists.list({
       maxResults: MAX_TASK_RESULTS,
     });
